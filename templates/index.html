@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AirScribe • Touchless In-Air Gesture Smartboard</title>
+  
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="theme-dark">
+
+  <div class="app-layout">
+
+    <!-- Top Command Navigation Bar -->
+    <header class="app-header glass-panel">
+      <div class="brand-group">
+        <div class="brand-icon">✦</div>
+        <div class="brand-titles">
+          <div class="title-row">
+            <h1 class="brand-title">AirScribe</h1>
+            <span id="aiStatusBadge" class="badge-pill">STANDBY</span>
+          </div>
+          <p class="brand-subtitle">Virtual Stylus & Computer Vision Smartboard</p>
+        </div>
+      </div>
+
+      <!-- Mode & Tool Switcher in Center -->
+      <div class="toolbar-center">
+        <!-- Tool Selection: Pen vs. Shapes vs. Eraser -->
+        <div class="tool-group glass-subpanel">
+          <button id="btnToolPen" class="tool-btn active" onclick="selectTool('pen')" title="Freehand writing (letters will NEVER convert to shapes)">
+            <span>✍️</span> Pen
+          </button>
+          <button id="btnToolShapes" class="tool-btn" onclick="selectTool('shapes')" title="Shape Mode (Draw circles, triangles, rectangles, lines, arrows)">
+            <span>📐</span> Shapes
+          </button>
+          <button id="btnToolEraser" class="tool-btn" onclick="selectTool('eraser')" title="Manual Eraser Tool">
+            <span>🧽</span> Eraser
+          </button>
+        </div>
+
+        <!-- Writing Trigger Toggle: Pinch vs. 1-Finger -->
+        <button id="btnTriggerToggle" class="trigger-toggle-btn" onclick="toggleWritingTrigger()" title="Click to switch writing style">
+          <span>Trigger:</span> 🤏 Pinch
+        </button>
+
+        <!-- Undo / Redo -->
+        <div class="action-btn-group">
+          <button class="tool-btn icon-only" onclick="undoAction()" title="Undo (Or Swipe Left)">
+            <span>↩️</span>
+          </button>
+          <button class="tool-btn icon-only" onclick="redoAction()" title="Redo (Or Swipe Right)">
+            <span>↪️</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Header Actions -->
+      <div class="header-actions">
+        <!-- Camera ON/OFF Button -->
+        <button id="btnCameraToggle" class="camera-toggle-btn disabled" onclick="toggleCamera()">
+          <span id="cameraBtnIcon">📷</span> <span id="cameraBtnLabel">Turn Camera ON</span>
+        </button>
+
+        <div class="telemetry-pill">
+          <span id="telemetryDot" class="status-dot standby"></span>
+          <span id="fpsCounter" class="mono-num">0.0 FPS</span>
+        </div>
+        <button class="action-btn-primary" onclick="saveSnapshot()">
+          <span>💾</span> Save Note
+        </button>
+      </div>
+    </header>
+
+    <!-- Sub-Bar for Shape Selection (Visible only in Shapes mode) -->
+    <div id="shapeSubBar" class="shape-sub-bar glass-panel hidden">
+      <span class="subbar-label">📐 Select Target Shape:</span>
+      <div class="shape-pill-group">
+        <button class="shape-pill active" onclick="selectShapeType('auto', this)" title="Automatically recognizes circles, boxes, triangles, lines">
+          <span>🔄</span> Auto-Detect
+        </button>
+        <button class="shape-pill" onclick="selectShapeType('circle', this)" title="Snaps stroke into a perfect Circle">
+          <span>⭕</span> Circle
+        </button>
+        <button class="shape-pill" onclick="selectShapeType('triangle', this)" title="Snaps stroke into a Triangle">
+          <span>🔺</span> Triangle
+        </button>
+        <button class="shape-pill" onclick="selectShapeType('rect', this)" title="Snaps stroke into a Rectangle">
+          <span>◻️</span> Rectangle
+        </button>
+        <button class="shape-pill" onclick="selectShapeType('line', this)" title="Snaps stroke into a Straight Line">
+          <span>📏</span> Line
+        </button>
+        <button class="shape-pill" onclick="selectShapeType('arrow', this)" title="Snaps stroke into a Directional Arrow">
+          <span>➡️</span> Arrow
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+
+      <!-- Left Sidebar -->
+      <aside class="sidebar-panel glass-panel">
+
+        <!-- Camera HUD Card -->
+        <div class="hud-card">
+          <div class="hud-header">
+            <span class="hud-label"><span id="recDot" class="rec-dot off"></span> CAMERA HUD</span>
+            <span id="hudGesturePill" class="gesture-pill idle">OFF</span>
+          </div>
+          <div class="video-container" onclick="toggleCamera()" title="Click to Toggle Camera ON/OFF">
+            <img id="cameraStream" src="{{ url_for('video_feed') }}" alt="AI Camera Feed" onerror="handleStreamError(this)" />
+            <div class="hud-overlay-telemetry">
+              <span id="coordsDisplay">X: 0.00 | Y: 0.00</span>
+              <span id="handStatus">Camera: OFF</span>
+            </div>
+          </div>
+          <button id="btnHudCameraAction" class="hud-camera-btn" onclick="toggleCamera()">
+            <span>📷</span> Turn Camera ON
+          </button>
+        </div>
+
+        <!-- Gesture Legend (Updated for 2-Finger Eraser and Dual-Hand Vanish) -->
+        <div class="gesture-legend glass-subpanel">
+          <h3 class="panel-heading">🖐️ RECOGNIZED GESTURES</h3>
+          <div class="gesture-list">
+            <div id="gestureItemErase" class="gesture-row">
+              <span class="gesture-emoji">✌️</span>
+              <div class="gesture-desc">
+                <b>2 Fingers Up (Index+Middle)</b>
+                <span>Local Rub Eraser (Duster)</span>
+              </div>
+            </div>
+            <div id="gestureItemVanish" class="gesture-row">
+              <span class="gesture-emoji">👐</span>
+              <div class="gesture-desc">
+                <b>Open Both Hands</b>
+                <span>Vanish Everything (Wipe All)</span>
+              </div>
+            </div>
+            <div id="gestureItemDraw" class="gesture-row">
+              <span class="gesture-emoji">✍️</span>
+              <div class="gesture-desc">
+                <b>1 Finger or Pinch</b>
+                <span>Pen Down • Write in Air</span>
+              </div>
+            </div>
+            <div id="gestureItemHover" class="gesture-row">
+              <span class="gesture-emoji">✋</span>
+              <div class="gesture-desc">
+                <b>Open Hand (1 hand)</b>
+                <span>Pen Up • Hover & Move</span>
+              </div>
+            </div>
+            <div id="gestureItemSwipe" class="gesture-row">
+              <span class="gesture-emoji">👋</span>
+              <div class="gesture-desc">
+                <b>Air Swipe Left / Right</b>
+                <span>Undo / Redo Stroke</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Whiteboard Palette & Tools -->
+        <div id="toolsControlCard" class="tools-card glass-subpanel">
+          <h3 class="panel-heading">🎨 PALETTE & BRUSH</h3>
+          <div class="color-palette">
+            <button class="color-swatch active" style="--c: #00f3ff" data-color="#00f3ff" onclick="setBrushColor('#00f3ff')" title="Neon Cyan"></button>
+            <button class="color-swatch" style="--c: #a855f7" data-color="#a855f7" onclick="setBrushColor('#a855f7')" title="Electric Violet"></button>
+            <button class="color-swatch" style="--c: #10b981" data-color="#10b981" onclick="setBrushColor('#10b981')" title="Emerald"></button>
+            <button class="color-swatch" style="--c: #f59e0b" data-color="#f59e0b" onclick="setBrushColor('#f59e0b')" title="Amber Gold"></button>
+            <button class="color-swatch" style="--c: #f43f5e" data-color="#f43f5e" onclick="setBrushColor('#f43f5e')" title="Neon Coral"></button>
+            <button class="color-swatch" style="--c: #ffffff" data-color="#ffffff" onclick="setBrushColor('#ffffff')" title="Pure White"></button>
+          </div>
+
+          <div class="slider-row">
+            <span class="slider-label">Brush Width</span>
+            <input type="range" id="brushThickness" min="2" max="25" value="6" oninput="updateBrushThickness(this.value)">
+            <span id="brushThicknessDisplay" class="mono-num">6px</span>
+          </div>
+
+          <button class="btn-clear-canvas" onclick="clearCanvasAction()">
+            <span>🗑️</span> Clear Entire Board
+          </button>
+        </div>
+
+        <!-- Tech Stack Box -->
+        <div class="tech-stack-card glass-subpanel">
+          <div class="tech-stack-title">⚡ Engineering Stack</div>
+          <div class="tech-chips">
+            <span>2-Finger Eraser</span>
+            <span>Dual-Hand Wipe</span>
+            <span>Multi-Shapes</span>
+            <span>Freehand Pen</span>
+            <span>Undo / Redo</span>
+          </div>
+        </div>
+
+      </aside>
+
+      <!-- Right Stage Viewport -->
+      <section class="stage-container glass-panel">
+
+        <!-- Stage Header -->
+        <div class="stage-header">
+          <div class="stage-info">
+            <span class="stage-title">Touchless Smartboard Canvas</span>
+            <span id="activeModeLabel" class="mode-badge idle">CAMERA IS OFF</span>
+          </div>
+          <div class="stage-meta">
+            <span id="toastNotification" class="toast-message">Click 'Turn Camera ON' to Begin</span>
+          </div>
+        </div>
+
+        <!-- Smartboard Canvas Stage -->
+        <div id="whiteboardStage" class="stage-viewport">
+          
+          <!-- Floating In-Air Color Dock -->
+          <div id="floatingColorDock" class="floating-color-dock glass-panel">
+            <span class="dock-label">🎨 Tap In Air:</span>
+            <button class="dock-swatch active" style="--c: #00f3ff" data-color="#00f3ff" onclick="setBrushColor('#00f3ff')" title="Neon Cyan"></button>
+            <button class="dock-swatch" style="--c: #a855f7" data-color="#a855f7" onclick="setBrushColor('#a855f7')" title="Electric Violet"></button>
+            <button class="dock-swatch" style="--c: #10b981" data-color="#10b981" onclick="setBrushColor('#10b981')" title="Emerald"></button>
+            <button class="dock-swatch" style="--c: #f59e0b" data-color="#f59e0b" onclick="setBrushColor('#f59e0b')" title="Amber Gold"></button>
+            <button class="dock-swatch" style="--c: #f43f5e" data-color="#f43f5e" onclick="setBrushColor('#f43f5e')" title="Neon Coral"></button>
+            <button class="dock-swatch" style="--c: #ffffff" data-color="#ffffff" onclick="setBrushColor('#ffffff')" title="Pure White"></button>
+          </div>
+
+          <!-- HTML5 Canvas Layer -->
+          <canvas id="drawingCanvas"></canvas>
+          
+          <!-- Virtual Stylus Cursor -->
+          <div id="stylusCursor" class="stylus-cursor">
+            <div class="stylus-ring"></div>
+            <div class="stylus-tip"></div>
+          </div>
+
+          <!-- 2-Finger Local Eraser Cursor -->
+          <div id="fistEraserCursor" class="fist-eraser-cursor">
+            <div class="eraser-ring">
+              <span class="eraser-icon">✌️</span>
+            </div>
+          </div>
+
+          <!-- Dynamic On-Screen Swipe / Action Notification Banner -->
+          <div id="swipeActionBanner" class="swipe-action-banner">
+            <span>↩️ IN-AIR UNDO</span>
+          </div>
+
+          <!-- Welcome Overlay Banner -->
+          <div id="welcomeBanner" class="welcome-overlay">
+            <div class="welcome-content glass-panel">
+              <div class="welcome-icon">✦</div>
+              <h2>AirScribe Studio</h2>
+              <p>Turn on your camera and start creating. Freehand writing stays untouched, or switch to Shapes mode to snap geometric figures.</p>
+              
+              <button class="action-btn-primary" style="margin-top: 14px; font-size: 13px; padding: 10px 22px;" onclick="startCameraFromBanner()">
+                <span>📷</span> Turn Camera ON & Start
+              </button>
+
+              <div class="welcome-chips" style="margin-top: 14px;">
+                <span>✌️ 2 Fingers: Rub Erase</span>
+                <span>👐 Both Hands: Vanish All</span>
+                <span>📐 Multi-Shapes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
