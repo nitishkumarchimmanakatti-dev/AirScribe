@@ -12,13 +12,18 @@ AirScribe is a touchless in-air smartboard powered by computer vision (MediaPipe
   * **Pinch (Thumb & Index touch):** **Pen Down** — ink flows smoothly on the canvas.
   * **Unpinch (Fingers apart):** **Pen Up** — moves the hovering targeting cursor without drawing ink. You can cross 't's, dot 'i's, and leave spaces between letters naturally.
 
-### 2. ✊ Local Fist Eraser (Blackboard Duster Physics)
-* Making a **Closed Fist** turns your hand into a physical blackboard eraser. 
-* Wherever your fist moves in the air, it wipes clean only the ink directly underneath it within a circular radius, leaving the rest of your board intact.
+### 2. ✌️ 2-Finger Local Duster & 👐 Dual-Hand Board Vanish
+* **Local Duster (✌️ Index + Middle Fingers Up):** Rubs to erase only the specific area or mistake under your fingers like a physical blackboard duster.
+* **Instant Vanish-All (👐 Open Both Hands Simultaneously):** Flashes a sci-fi ripple and instantly clears the entire board clean in one second.
 
-### 3. 📐 AI Smart Shape Auto-Snap
-* Humans drawing in thin air naturally produce wobbly circles, rectangles, or lines.
-* When **Smart Shapes** is enabled, completing a rough hand sketch of a circle, box, or straight line automatically snaps it into a **perfect geometric vector shape**.
+### 3. 📐 Dedicated Shape Mode & Geometric Snapping
+* To prevent accidental shape conversion while handwriting words, shapes have their own dedicated **`[ 📐 Shapes ]`** mode with an explicit sub-picker:
+  * **🔄 Auto:** Intelligently classifies strokes into Circles, Triangles, or Rectangles.
+  * **⭕ Circle:** Snaps into perfect circles.
+  * **🔺 Triangle:** Snaps into sharp 3-sided polygons.
+  * **◻️ Rectangle:** Snaps into crisp 4-sided boxes.
+  * **📏 Line & ➡️ Arrow:** Perfect straight lines and directional arrows.
+* In **`[ ✍️ Pen ]`** mode, shape snapping is 100% disabled so your handwriting never turns into shapes.
 
 ### 4. ↩️ In-Air Swipe Undo & Redo (Ctrl + Z)
 * Made a mistake while writing? A quick **wave of your hand to the left** undoes the last stroke!
